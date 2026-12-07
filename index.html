@@ -89,8 +89,8 @@
 
   <div class="sec">
     <div class="row"><h2>清算價格梯 + 距離分佈</h2>
-      <button data-m="v" class="on">直向（明細）</button>
-      <button data-m="h">橫向（密度）</button>
+      <button data-m="v">直向（明細）</button>
+      <button data-m="h" class="on">橫向（密度）</button>
       <span class="dim" id="ladNote"></span></div>
     <div class="ctl">
       <label>最小名目
@@ -496,7 +496,7 @@ function renderLadderH(){
   s+=`</svg>`;
   box.innerHTML=s;
 }
-let ladMode="v";
+let ladMode="h";
 function renderLadder(){ if(ladMode==="h") return renderLadderH(); return renderLadderV(); }
 document.querySelectorAll("button[data-m]").forEach(b=>b.onclick=()=>{
   ladMode=b.dataset.m;
