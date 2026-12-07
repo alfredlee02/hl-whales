@@ -53,7 +53,7 @@
 <body>
 <div class="wrap">
   <h1>豬髀 多空雷達 <span class="pill">BTC perp</span></h1>
-  <div class="sub"><span id="gen">載入中…</span> <span class="pill" id="liveBadge">live</span> <span class="pill" id="cd">自動更新 60s</span> <span class="pill" id="age">快照 —</span></div>
+  <div class="sub"><span id="gen">載入中…</span> <span class="pill" id="liveBadge">live</span> <span class="pill" id="cd">自動更新 30s</span> <span class="pill" id="age">快照 —</span></div>
   <div class="cdbar"><i id="cdFill"></i></div>
 
   <div class="cards" id="cards"></div>
@@ -238,7 +238,7 @@ document.querySelectorAll("button[data-t]").forEach(b=>b.onclick=()=>{
 });
 
 /* ---- 自動更新倒計時 ---- */
-const REFRESH_MS=60000;
+const REFRESH_MS=30000;
 let nextAt=Date.now()+REFRESH_MS, busy=false;
 async function refresh(){
   if(busy) return;
