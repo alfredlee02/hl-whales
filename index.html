@@ -238,17 +238,20 @@ function render(){
 
   const ps=R.positions||[];
   document.getElementById("liqNote").textContent="共 "+ps.length+" 條（按距清算由近到遠）";
-  document.getElementById("pos").innerHTML=ps.map(p=>{
+  document.getElementById("pos").innerHTML=ps.map(p0=>{
+    const p={...p0};
     const lv=LIVE.pos[p.address];
-    let dist=p.liq_dist_pct, mark=p.mark, liq=p.liq, lev=p.leverage, entry=p.entry, size=p.size;
-    if(lv&&LIVE.market&&LIVE.market.mark_px){
-      mark=LIVE.market.mark_px;
-      if(lv.sz!==undefined) size=lv.sz;
-      if(lv.liq){ liq=lv.liq; dist=(p.side==="long"?(mark-liq)/mark:(liq-mark)/mark)*100; }
-      if(lv.lev) lev=lv.lev;
-      if(lv.entry) entry=lv.entry;
+    const liveMark=(LIVE.market&&LIVE.market.mark_px)||0;
+    p.mark=liveMark||p.mark;
+    if(lv){
+      if(lv.sz!==undefined) p.size=lv.sz;
+      if(lv.liq) p.liq=lv.liq;
+      if(lv.lev) p.leverage=lv.lev;
+      if(lv.entry) p.entry=lv.entry;
     }
-    p={...p,mark,liq,lev,entry,size,liq_dist_pct:dist};
+    p.value=Math.abs(p.size||0)*(p.mark||0);
+    const dist=(p.liq&&p.mark)?((p.side==="long"?(p.mark-p.liq)/p.mark:(p.liq-p.mark)/p.mark)*100):null;
+    p.liq_dist_pct=dist;
     const cls=dist===null?"dim":(dist<5?"dn":(dist<15?"warn":"dim"));
     return `<tr>
       <td>${p.name?`<b>${p.name}</b> `:""}<span class="dim">${short(p.address)}</span></td>
@@ -304,7 +307,7 @@ function renderPositioning(){
   let L=0,S=0,nL=0,nS=0;
   for(const r of (W.positions||[])){
     const lv=LIVE.pos[r.addr];
-    const mk=(lv&&liveMark)?liveMark:snapMark;
+    const mk=liveMark||snapMark;
     const sz=(lv&&lv.sz!==undefined)?lv.sz:r.sz;
     const v=Math.abs(sz||0)*(mk||0);
     if(r.side==="long"){L+=v;nL++;} else if(r.side==="short"){S+=v;nS++;}
@@ -312,17 +315,30 @@ function renderPositioning(){
   const tot=L+S, lp=tot?L/tot*100:0;
   const R=80,cx=100,cy=100;
   const pt=a=>{const t=Math.PI*(1-a);return [cx+R*Math.cos(t),cy-R*Math.sin(t)];};
-  const arc=(a0,a1)=>{const [x0,y0]=pt(a0),[x1,y1]=pt(a1);const big=(a1-a0)>0.5?1:0;
-    return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${R} ${R} 0 ${big} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;};
+  /* 每段最多 90°，避免 SVG large-arc-flag 喺 180° 嗰度出現歧義（之前就係咁畫錯咗位） */
+  const seg=(a0,a1)=>{
+    if(a1<=a0) return "";
+    const n=Math.max(1,Math.ceil((a1-a0)/0.25));
+    let d=`M ${pt(a0)[0].toFixed(2)} ${pt(a0)[1].toFixed(2)}`;
+    for(let i=1;i<=n;i++){const a=a0+(a1-a0)*i/n;const [x,y]=pt(a);
+      d+=` A ${R} ${R} 0 0 1 ${x.toFixed(2)} ${y.toFixed(2)}`;}
+    return d;
+  };
   const f=tot?L/tot:0.5;
-  let s=`<svg viewBox="0 0 200 120" role="img" aria-label="多空比例：多 ${lp.toFixed(1)}%">`;
-  s+=`<path d="${arc(0,1)}" fill="none" stroke="#1b1f27" stroke-width="18" stroke-linecap="round"/>`;
+  const domLong=lp>=50;
+  const domPct=domLong?lp:(100-lp);
+  const domCol=domLong?"#2fbf71":"#ef5b5b";
+  const domLabel=domLong?"LONG":"SHORT";
+  let s=`<svg viewBox="0 0 200 130" role="img" aria-label="多空比例：多 ${lp.toFixed(1)}%、空 ${(100-lp).toFixed(1)}%">`;
+  s+=`<path d="${seg(0,1)}" fill="none" stroke="#1b1f27" stroke-width="18" stroke-linecap="butt"/>`;
   if(tot>0){
-    s+=`<path d="${arc(0,f)}" fill="none" stroke="#2fbf71" stroke-width="18" stroke-linecap="round"/>`;
-    s+=`<path d="${arc(f,1)}" fill="none" stroke="#ef5b5b" stroke-width="18" stroke-linecap="round"/>`;
+    s+=`<path d="${seg(0,f)}" fill="none" stroke="#2fbf71" stroke-width="18" stroke-linecap="butt"/>`;
+    s+=`<path d="${seg(f,1)}" fill="none" stroke="#ef5b5b" stroke-width="18" stroke-linecap="butt"/>`;
   }
-  s+=`<text x="100" y="94" text-anchor="middle" font-size="26" font-weight="700" fill="#e7eaf0">${tot?lp.toFixed(1)+"%":"—"}</text>`;
-  s+=`<text x="100" y="112" text-anchor="middle" font-size="10" fill="#8a92a2">LONG</text>`;
+  s+=`<text x="100" y="86" text-anchor="middle" font-size="26" font-weight="700" fill="${tot?domCol:"#8a92a2"}">${tot?domPct.toFixed(1)+"%":"—"}</text>`;
+  s+=`<text x="100" y="102" text-anchor="middle" font-size="10" font-weight="600" fill="${tot?domCol:"#8a92a2"}">${tot?domLabel:""}</text>`;
+  s+=`<text x="18" y="124" text-anchor="start" font-size="9" fill="#2fbf71">多 ${tot?lp.toFixed(1)+"%":"—"}</text>`;
+  s+=`<text x="182" y="124" text-anchor="end" font-size="9" fill="#ef5b5b">空 ${tot?(100-lp).toFixed(1)+"%":"—"}</text>`;
   s+=`</svg>`;
   g.innerHTML=s;
   const net=L-S;
@@ -346,7 +362,7 @@ function liqRows(){
   const map=new Map();
   for(const p of ((R&&R.positions)||[])){
     const lv=LIVE.pos[p.address];
-    const mark=(lv&&liveMark)?liveMark:(p.mark||snapMark);
+    const mark=liveMark||p.mark||snapMark;
     const size=(lv&&lv.sz!==undefined)?lv.sz:p.size;
     map.set(p.address,{addr:p.address,short:short(p.address),name:p.name||"",side:p.side,size:size,
       liq:(lv&&lv.liq)?lv.liq:p.liq,mark:mark,notional:Math.abs(size||0)*(mark||0),
@@ -355,7 +371,7 @@ function liqRows(){
   for(const r of ((W&&W.positions)||[])){
     if(map.has(r.addr)) continue;
     const lv=LIVE.pos[r.addr];
-    const mark=(lv&&liveMark)?liveMark:snapMark;
+    const mark=liveMark||snapMark;
     const size=(lv&&lv.sz!==undefined)?lv.sz:r.sz;
     map.set(r.addr,{addr:r.addr,short:r.short||short(r.addr),name:"",side:r.side,size:size,
       liq:(lv&&lv.liq)?lv.liq:r.liq,mark:mark,notional:Math.abs(size||0)*(mark||0),
