@@ -62,7 +62,6 @@
   .lg-p{font-size:9px;fill:var(--fg)}
   .lg-h{font-size:11px;fill:var(--warn)}
   .lg-mark{font-size:10px;fill:#f0b429;font-weight:600}
-  .lg-ax{font-size:10px;fill:#f0b429;font-weight:600}
   .pos-grid{display:grid;grid-template-columns:240px 1fr;gap:16px;align-items:center}
   @media(max-width:660px){.pos-grid{grid-template-columns:1fr}}
   .gauge svg{display:block;width:100%;max-width:260px;height:auto;margin:0 auto}
@@ -472,24 +471,9 @@ function renderLadderH(){
   const my=y(mark);
   let s=`<svg viewBox="0 0 ${VW} ${VH}" role="img" aria-label="BTC 清算價格梯（橫向），現價 $${n(mark,0)}">`;
   s+=`<text x="${PL}" y="14" class="lg-h">BTC 清算價格梯（橫向）· 現價 $${n(mark,0)}</text>`;
-  /* 淡色 gridline（無標籤，只作對齊用） */
   for(let i=0;i<=5;i++){const v=lo+(hi-lo)*i/5;
-    s+=`<line x1="${PL}" x2="${PR}" y1="${y(v)}" y2="${y(v)}" stroke="#1b1f27"/>`;}
+    s+=`<text x="${PL-6}" y="${y(v)+3}" text-anchor="end" class="lg-s">$${n(v,0)}</text>`;}
   s+=`<line x1="${PL}" x2="${PL}" y1="${PT}" y2="${VH-PB}" stroke="#252b36"/>`;
-  /* 軸標籤 = 最大倉位嘅清算價（唔再平均分刻度）；垂直至少隔 13px 先標 */
-  {
-    const used=[]; const picked=[];
-    for(const r of show.slice().sort((a,b)=>b.notional-a.notional)){
-      const yy=y(r.liq);
-      if(used.some(v=>Math.abs(v-yy)<13)) continue;
-      used.push(yy); picked.push({yy,r});
-      if(picked.length>=8) break;
-    }
-    for(const {yy,r} of picked){
-      s+=`<line x1="${PL-7}" x2="${PL}" y1="${yy}" y2="${yy}" stroke="#f0b429" stroke-opacity=".6" stroke-width="1.4"/>`;
-      s+=`<text x="${PL-10}" y="${yy+3}" text-anchor="end" class="lg-ax">$${n(r.liq,0)}</text>`;
-    }
-  }
   s+=`<line x1="${PL}" x2="${PR}" y1="${my}" y2="${my}" stroke="#f0b429" stroke-dasharray="4 4"/>`;
   s+=`<text x="${PL+4}" y="${my-5}" text-anchor="start" class="lg-mark">現價 $${n(mark,0)}</text>`;
   /* 標籤放喺固定右欄（x=PR+10）；優先標最大名目（由大到細排），同位置 15px 內唔重複標 */
