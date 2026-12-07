@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>豬髀 多空雷達</title>
+<style>
+  :root{--bg:#0e1014;--card:#161a21;--line:#252b36;--fg:#e7eaf0;--dim:#8a92a2;--up:#2fbf71;--dn:#ef5b5b;--acc:#4c8dff;--warn:#f0b429}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"PingFang HK","Noto Sans CJK TC",sans-serif}
+  .wrap{max-width:1080px;margin:0 auto;padding:16px 14px 56px}
+  h1{font-size:18px;margin:0 0 2px}
+  h2{font-size:14px;margin:0}
+  .sub{color:var(--dim);font-size:12px;margin-bottom:8px}
+  .cdbar{height:3px;background:#1b1f27;border-radius:2px;overflow:hidden;margin:0 0 14px}
+  .cdbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4c8dff,#2fbf71);transition:width .9s linear}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .card .k{color:var(--dim);font-size:11px}
+  .card .v{font-size:17px;font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums}
+  .up{color:var(--up)}.dn{color:var(--dn)}.dim{color:var(--dim)}.warn{color:var(--warn)}
+  .sec{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:14px}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+  button{background:#1c2029;color:var(--fg);border:1px solid var(--line);border-radius:7px;padding:5px 10px;font-size:12px;cursor:pointer}
+  button.on{border-color:var(--acc);color:var(--acc)}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+  th{color:var(--dim);font-weight:500;font-size:12px}
+  th:first-child,td:first-child{text-align:left}
+  .tbl{overflow-x:auto}
+  .coh{display:grid;grid-template-columns:170px 1fr 120px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+  .coh .nm{font-size:13px}
+  .coh .nm small{display:block;color:var(--dim);font-size:11px}
+  .dbar{position:relative;height:16px;background:#1b1f27;border-radius:4px;overflow:hidden}
+  .dbar i{position:absolute;top:0;bottom:0}
+  .dbar .l{left:50%;background:var(--up)}
+  .dbar .s{right:50%;background:var(--dn)}
+  .dbar .mid{left:50%;width:1px;background:#555}
+  .coh .net{text-align:right;font-size:13px;font-variant-numeric:tabular-nums}
+  .coh .net small{display:block;color:var(--dim);font-size:11px}
+  .pill{display:inline-block;padding:1px 6px;border-radius:999px;font-size:11px;border:1px solid var(--line);color:var(--dim)}
+  .foot{color:var(--dim);font-size:11px;line-height:1.7;margin-top:8px}
+  ul.cav{margin:6px 0 0;padding-left:18px;color:var(--dim);font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>豬髀 多空雷達 <span class="pill">BTC perp</span></h1>
+  <div class="sub"><span id="gen">載入中…</span> <span class="pill" id="liveBadge">live</span> <span class="pill" id="cd">自動更新 60s</span> <span class="pill" id="age">快照 —</span></div>
+  <div class="cdbar"><i id="cdFill"></i></div>
+
+  <div class="cards" id="cards"></div>
+
+  <div class="sec">
+    <div class="row">
+      <h2>官方 cohort 多空</h2>
+      <button data-t="size" class="on">按帳戶規模</button>
+      <button data-t="pnl">按歷史 PnL</button>
+      <span class="dim" id="cohNote"></span>
+    </div>
+    <div id="cohorts"></div>
+    <div class="foot">每行 = 一個官方 cohort；橫條向左（紅）= 淨空、向右（綠）= 淨多。<br>
+      ⚠️ size 帶同 PnL 帶係<b>同一批地址嘅兩種分類</b>，唔可以加總。</div>
+  </div>
+
+  <div class="sec">
+    <div class="row"><h2>清算觀察（最大倉位樣本）</h2><span class="dim" id="liqNote"></span></div>
+    <div class="tbl"><table>
+      <thead><tr><th>地址 / 名</th><th>方向</th><th>倉位 BTC</th><th>名目 $</th><th>入場</th><th>現價</th><th>清算價</th><th>距清算</th><th>槓桿</th><th>未實現 PnL</th><th>開倉</th></tr></thead>
+      <tbody id="pos"></tbody>
+    </table></div>
+    <div class="foot">樣本只係官方 aggregator 提供嘅「最大倉位」（約 10 條），<b>唔係全市場排名</b>。距清算 = 不利方向要郁幾多 % 先到清算價。</div>
+  </div>
+
+  <div class="sec">
+    <div class="row"><h2>我哋 300 名單（自建 watchlist）</h2><span class="dim" id="wlNote"></span></div>
+    <div class="tbl"><table>
+      <thead><tr><th>地址</th><th>方向</th><th>倉位 BTC</th><th>名目 $</th><th>權益 $</th><th>倉位/權益</th><th>距清算</th></tr></thead>
+      <tbody id="wl"></tbody>
+    </table></div>
+    <div class="foot">由本機 daemon（hl_whale_ws.js）每 5 分鐘 snapshot；同 Telegram alert 同一個來源。</div>
+  </div>
+
+  <div class="sec">
+    <h2>資料來源 / 限制</h2>
+    <ul class="cav" id="cav"></ul>
+  </div>
+</div>
+
+<script>
+let R=null, W=null, tab="size";
+const HL_API="https://api.hyperliquid.xyz/info";
+const LIVE={market:null,pos:{},at:null};
+async function hlPost(p){
+  const r=await fetch(HL_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(p)});
+  if(!r.ok) throw new Error("hl "+r.status);
+  return await r.json();
+}
+async function livePull(){
+  try{
+    const d=await hlPost({type:"metaAndAssetCtxs"});
+    const uni=d[0].universe||[],ctxs=d[1]||[];
+    for(let i=0;i<uni.length;i++){
+      if(uni[i].name!=="BTC") continue;
+      const c=ctxs[i]||{};
+      LIVE.market={
+        mark_px:+c.markPx||0, oracle_px:+c.oraclePx||0,
+        premium_pct:+((+c.premium||0)*100), open_interest_btc:+c.openInterest||0,
+        open_interest_usd:(+c.openInterest||0)*(+c.markPx||0),
+        funding_hourly_pct:+((+c.funding||0)*100), funding_annual_pct:(+c.funding||0)*24*365*100,
+        day_ntl_vlm_usd:+c.dayNtlVlm||0};
+      break;
+    }
+  }catch(e){}
+  const rows=((W&&W.positions)||[]).slice().sort((a,b)=>b.notional-a.notional).slice(0,12);
+  for(const row of rows){
+    try{
+      const st=await hlPost({type:"clearinghouseState",user:row.addr});
+      let sz=0,liq=0,entry=0,lev=null;
+      for(const ap of st.assetPositions||[]){const p=ap.position||{};if(p.coin==="BTC"){sz=+p.szi||0;liq=+p.liquidationPx||0;entry=+p.entryPx||0;lev=+p.crossLeverage||0;}}
+      LIVE.pos[row.addr]={sz,liq,entry,lev,acct:+((st.marginSummary||{}).accountValue||0)};
+    }catch(e){}
+  }
+  LIVE.at=new Date();
+  render();
+}
+const n=(v,d=0)=>(v===null||v===undefined||isNaN(v))?"—":Number(v).toLocaleString("en-US",{maximumFractionDigits:d,minimumFractionDigits:d});
+const usd=(v)=>{if(v===null||v===undefined||isNaN(v))return"—";const a=Math.abs(v);const s=v<0?"-":"";
+  if(a>=1e9)return s+"$"+(a/1e9).toFixed(2)+"B";if(a>=1e6)return s+"$"+(a/1e6).toFixed(1)+"M";if(a>=1e3)return s+"$"+(a/1e3).toFixed(0)+"K";return s+"$"+n(a)};
+const short=(a)=>!a?"—":(a.length>14?a.slice(0,8)+"…"+a.slice(-4):a);
+
+function render(){
+  if(!R) return;
+  const m=Object.assign({},R.market||{},LIVE.market||{});
+  const liveAt=LIVE.at?LIVE.at.toLocaleTimeString("en-GB",{hour12:false}):null;
+  const badge=document.getElementById("liveBadge");
+  if(badge){badge.textContent=liveAt?("live "+liveAt+" HKT"):"live 等待中";badge.style.color=liveAt?"#2fbf71":"#8a92a2";}
+  document.getElementById("gen").textContent="更新："+R.generated_hkt+"｜官方 cohort "+R.totals.n_cohorts+" 個、倉位數 "+n(R.totals.n_positions);
+  const cards=[
+    ["BTC mark","$"+n(m.mark_px,0)],
+    ["OI",n(m.open_interest_btc,0)+" BTC（"+usd(m.open_interest_usd)+"）"],
+    ["Funding 年化",(m.funding_annual_pct>=0?"+":"")+n(m.funding_annual_pct,2)+"%"],
+    ["Premium",(m.premium_pct>=0?"+":"")+n(m.premium_pct,4)+"%"],
+    ["24h 成交量",usd(m.day_ntl_vlm_usd)],
+  ];
+  document.getElementById("cards").innerHTML=cards.map(([k,v])=>`<div class="card"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+
+  const list=(tab==="size"?R.cohorts_size:R.cohorts_pnl)||[];
+  const maxAbs=Math.max(1,...list.map(c=>Math.abs(c.net)));
+  document.getElementById("cohNote").textContent=tab==="size"?"（size 帶：按帳戶規模分）":"（PnL 帶：按歷史盈虧分）";
+  document.getElementById("cohorts").innerHTML=list.slice().sort((a,b)=>b.net-a.net).map(c=>{
+    const w=Math.abs(c.net)/maxAbs*50;
+    const crit=c.criteria?(c.criteria.minSize!==undefined?("$"+n(c.criteria.minSize)+"–"+n(c.criteria.maxSize)):""):"";
+    const dG=c.delta_gross;
+    return `<div class="coh">
+      <div class="nm">${c.emoji||""} ${c.name||("cohort "+c.id)}<small>${crit}｜倉位 ${n(c.count)}</small></div>
+      <div class="dbar">${c.net>0?`<i class="l" style="width:${w}%"></i>`:`<i class="s" style="width:${w}%"></i>`}<i class="mid"></i></div>
+      <div class="net ${c.net>=0?"up":"dn"}">${c.net>=0?"+":""}${usd(c.net)}
+        <small>多 ${usd(c.long)}｜空 ${usd(c.short)}${dG?"｜Δ "+usd(dG):""}</small></div>
+    </div>`;
+  }).join("");
+
+  const ps=R.positions||[];
+  document.getElementById("liqNote").textContent="共 "+ps.length+" 條（按距清算由近到遠）";
+  document.getElementById("pos").innerHTML=ps.map(p=>{
+    const lv=LIVE.pos[p.address];
+    let dist=p.liq_dist_pct, mark=p.mark, liq=p.liq, lev=p.leverage, entry=p.entry, size=p.size;
+    if(lv&&LIVE.market&&LIVE.market.mark_px){
+      mark=LIVE.market.mark_px;
+      if(lv.sz!==undefined) size=lv.sz;
+      if(lv.liq){ liq=lv.liq; dist=(p.side==="long"?(mark-liq)/mark:(liq-mark)/mark)*100; }
+      if(lv.lev) lev=lv.lev;
+      if(lv.entry) entry=lv.entry;
+    }
+    p={...p,mark,liq,lev,entry,size,liq_dist_pct:dist};
+    const cls=dist===null?"dim":(dist<5?"dn":(dist<15?"warn":"dim"));
+    return `<tr>
+      <td>${p.name?`<b>${p.name}</b> `:""}<span class="dim">${short(p.address)}</span></td>
+      <td class="${p.side==="long"?"up":"dn"}">${p.side==="long"?"多":"空"}</td>
+      <td>${n(p.size,1)}</td><td>${usd(p.value)}</td><td>${n(p.entry,0)}</td><td>${n(p.mark,0)}</td>
+      <td>${p.liq?n(p.liq,0):"—"}</td>
+      <td class="${cls}">${dist===null?"—":(dist>=0?"+":"")+n(dist,1)+"%"}</td>
+      <td>${p.leverage?n(p.leverage,0)+"×":"—"}</td>
+      <td class="${p.unrealized_pnl>=0?"up":"dn"}">${usd(p.unrealized_pnl)}</td>
+      <td class="dim">${p.open_time?p.open_time.slice(0,10):"—"}</td></tr>`;
+  }).join("");
+
+  if(W){
+    const a=W.aggregate||{};
+    document.getElementById("wlNote").textContent="多 "+a.n_long+"／空 "+a.n_short+"／平 "+a.n_flat+"｜淨 "+usd(a.net_notional)+"｜多空比 "+(a.long_short_ratio??"—");
+    document.getElementById("wl").innerHTML=(W.positions||[]).slice(0,60).map(r0=>{
+      const r={...r0};
+      const lv=LIVE.pos[r.addr];
+      if(lv&&LIVE.market&&LIVE.market.mark_px){
+        const mark=LIVE.market.mark_px;
+        r.sz=lv.sz; r.mark=mark;
+        r.notional=Math.abs(lv.sz)*mark;
+        if(lv.acct) r.acct=lv.acct;
+        r.lev=(lv.acct&&r.notional)?r.notional/lv.acct:null;
+        if(lv.liq){ r.liq_dist_pct=((r.side==="long"?(mark-lv.liq)/mark:(lv.liq-mark)/mark)*100); }
+      }
+      const dist=r.liq_dist_pct;
+      return `<tr><td>${r.short}</td>
+        <td class="${r.side==="long"?"up":(r.side==="short"?"dn":"dim")}">${r.side==="long"?"多":(r.side==="short"?"空":"平")}</td>
+        <td>${n(r.sz,2)}</td><td>${usd(r.notional)}</td><td>${usd(r.acct)}</td>
+        <td>${r.lev===null?"—":n(r.lev,2)+"×"}</td>
+        <td class="${dist===null?"dim":(Math.abs(dist)<15?"dn":"dim")}">${dist===null?"—":(dist>=0?"+":"")+n(dist,1)+"%"}</td></tr>`;
+    }).join("");
+  } else {
+    document.getElementById("wlNote").textContent="（未載入 data/whales.json）";
+  }
+
+  document.getElementById("cav").innerHTML=(R.caveats||[]).map(c=>`<li>${c}</li>`).join("")+
+    (R.sources||[]).map(s=>`<li>${s.name}：${s.what}</li>`).join("");
+}
+
+async function load(){
+  try{
+    const t=Date.now();
+    R=await (await fetch("data/radar.json?t="+t,{cache:"no-store"})).json();
+    try{ W=await (await fetch("data/whales.json?t="+t,{cache:"no-store"})).json(); }catch(e){ W=null; }
+    render();
+  }catch(e){
+    document.getElementById("gen").innerHTML='<span class="dn">載入失敗：'+e+'</span>';
+  }
+}
+document.querySelectorAll("button[data-t]").forEach(b=>b.onclick=()=>{
+  tab=b.dataset.t;
+  document.querySelectorAll("button[data-t]").forEach(x=>x.classList.toggle("on",x===b));
+  render();
+});
+
+/* ---- 自動更新倒計時 ---- */
+const REFRESH_MS=60000;
+let nextAt=Date.now()+REFRESH_MS, busy=false;
+async function refresh(){
+  if(busy) return;
+  busy=true; tick();
+  try{ await load(); await livePull(); }
+  finally{ busy=false; nextAt=Date.now()+REFRESH_MS; tick(); }
+}
+function parseHKT(s){
+  if(!s) return null;
+  const m=/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/.exec(s);
+  if(!m) return null;
+  return new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0)).getTime();
+}
+function fmtAge(ms){
+  const s=Math.max(0,Math.round(ms/1000));
+  if(s<60) return s+" 秒前";
+  const m=Math.floor(s/60);
+  if(m<60) return m+" 分鐘前";
+  return Math.floor(m/60)+" 小時前";
+}
+function tick(){
+  const now=Date.now();
+  const left=Math.max(0,Math.ceil((nextAt-now)/1000));
+  const cd=document.getElementById("cd");
+  if(cd) cd.textContent=busy?"更新中…":("自動更新 "+left+"s");
+  const f=document.getElementById("cdFill");
+  if(f) f.style.width=Math.min(100,Math.max(0,(1-(nextAt-now)/REFRESH_MS)*100)).toFixed(1)+"%";
+  const ag=document.getElementById("age");
+  if(ag){
+    const ts=parseHKT(R&&R.generated_hkt);
+    ag.textContent=ts?("快照 "+fmtAge(now-ts)+"（Actions 每 5 分鐘）"):"快照 —";
+  }
+}
+refresh();
+setInterval(refresh,REFRESH_MS);
+setInterval(tick,1000);
+tick();
+</script>
+</body>
+</html>
