@@ -73,7 +73,7 @@
 <body>
 <div class="wrap">
   <h1>豬髀 多空雷達 <span class="pill">BTC perp</span></h1>
-  <div class="sub"><span id="gen">載入中…</span> <span class="pill" id="liveBadge">live</span> <span class="pill" id="cd">自動更新 30s</span> <span class="pill" id="age">快照 —</span> <span class="pill" id="ver">v19:34</span></div>
+  <div class="sub"><span id="gen">載入中…</span> <span class="pill" id="liveBadge">live</span> <span class="pill" id="cd">自動更新 30s</span> <span class="pill" id="age">快照 —</span></div>
   <div class="cdbar"><i id="cdFill"></i></div>
 
   <div class="cards" id="cards"></div>
@@ -488,7 +488,8 @@ function renderLadderH(){
     const w=Math.max(2,x(r.notional)-PL);
     s+=`<rect x="${PL}" y="${yy-3.5}" width="${w}" height="7" fill="${col}" fill-opacity=".82" rx="2"><title>${esc(r.short)} ${r.side==="long"?"多":"空"} · ${usd(r.notional)} · 清算 $${n(r.liq,0)} · 距離 ${(r.adv*100).toFixed(1)}%</title></rect>`;
     if(labeled.has(r.addr)){
-      s+=`<text x="${PR+10}" y="${yy+3}" class="lg-s">${usd(r.notional)} · ${esc(r.short)} · ${r.adv<=0?"已達/超越":(r.adv*100).toFixed(1)+"%"}</text>`;
+      const tail=String(r.addr||"").slice(-4);
+      s+=`<text x="${PR+10}" y="${yy+3}" class="lg-s">${r.adv<=0?"已達/超越":(r.adv*100).toFixed(1)+"%"} · ${usd(r.notional)} · ..${esc(tail)}</text>`;
     }
   }
   s+=`</svg>`;
