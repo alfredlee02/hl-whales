@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>豬髀 多空雷達</title>
+<meta name="theme-color" content="#0e1014">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="豬髀雷達">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <style>
   :root{--bg:#0e1014;--card:#161a21;--line:#252b36;--fg:#e7eaf0;--dim:#8a92a2;--up:#2fbf71;--dn:#ef5b5b;--acc:#4c8dff;--warn:#f0b429}
   *{box-sizing:border-box}
@@ -269,6 +276,9 @@ refresh();
 setInterval(refresh,REFRESH_MS);
 setInterval(tick,1000);
 tick();
+if("serviceWorker" in navigator){
+  window.addEventListener("load",()=>{ navigator.serviceWorker.register("sw.js").catch(()=>{}); });
+}
 </script>
 </body>
 </html>
