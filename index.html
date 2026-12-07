@@ -515,7 +515,7 @@ function renderDist(){
   }).filter(b=>b.n>0);
   if(!bins.length){ box.innerHTML=""; return; }
   const maxV=Math.max(...bins.map(b=>b.long+b.short))||1;
-  const rowH=32,VW=720,PL=80,PR=520,VH=bins.length*rowH+28;
+  const rowH=32,VW=670,PL=80,PR=440,VH=bins.length*rowH+28;
   let s=`<svg viewBox="0 0 ${VW} ${VH}" role="img" aria-label="按清算距離分佈嘅名目">`;
   s+=`<text x="6" y="14" class="lg-h">距離分佈（名目 $）</text>`;
   bins.forEach((b,i)=>{
@@ -524,7 +524,7 @@ function renderDist(){
     s+=`<text x="6" y="${y+14}" class="lg-w">${b.label}</text>`;
     s+=`<rect x="${PL}" y="${y+2}" width="${wl}" height="8" fill="#2fbf71" rx="2"><title>多 ${usd(b.long)}</title></rect>`;
     s+=`<rect x="${PL}" y="${y+12}" width="${ws}" height="8" fill="#ef5b5b" rx="2"><title>空 ${usd(b.short)}</title></rect>`;
-    s+=`<text x="${VW-6}" y="${y+14}" text-anchor="end" class="lg-s">${b.n} 條 · 多 ${usd(b.long)} / 空 ${usd(b.short)}</text>`;
+    s+=`<text x="${PL+Math.max(wl,ws)+8}" y="${y+14}" class="lg-s">${b.n} 條 · 多 ${usd(b.long)} / 空 ${usd(b.short)}</text>`;
   });
   s+=`</svg>`;
   box.innerHTML=s;
