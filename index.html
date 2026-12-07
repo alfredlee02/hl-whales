@@ -409,19 +409,14 @@ function renderLadder(){
   const mark=show[0].mark;
   let lo=Math.min(mark,...show.map(r=>r.liq)), hi=Math.max(mark,...show.map(r=>r.liq));
   const pad=((hi-lo)*0.08)||1; lo-=pad; hi+=pad;
-  const VW=720,PL=150,PR=600,PT=68,rowH=26,VH=PT+show.length*rowH+34;
+  const VW=720,PL=150,PR=600,PT=48,rowH=26,VH=PT+show.length*rowH+34;
   const x=v=>PL+(v-lo)/(hi-lo)*(PR-PL);
   const mx=x(mark);
   const maxN=Math.max(...show.map(r=>r.notional))||1;
   let s=`<svg viewBox="0 0 ${VW} ${VH}" role="img" aria-label="BTC 清算價格梯，現價 $${n(mark,0)}">`;
-  s+=`<text x="${PL}" y="14" class="lg-h">BTC 清算價格梯</text>`;
-  s+=`<text x="${PL}" y="27" class="lg-s">每行一個倉位 · 圓點 = 清算價（大細 ∝ √名目）· 黃色線 = 現價</text>`;
-  /* 現價參考線：光暈 + 實線 + 頂部標籤 */
-  s+=`<line x1="${mx}" x2="${mx}" y1="${PT-16}" y2="${VH-26}" stroke="#f0b429" stroke-opacity=".16" stroke-width="10"/>`;
-  s+=`<line x1="${mx}" x2="${mx}" y1="${PT-16}" y2="${VH-26}" stroke="#f0b429" stroke-width="1.6"/>`;
-  const lblW=92, lx=Math.min(Math.max(mx-lblW/2,PL),PR-lblW);
-  s+=`<rect x="${lx}" y="${PT-34}" width="${lblW}" height="17" rx="4" fill="#f0b429" fill-opacity=".16" stroke="#f0b429" stroke-opacity=".65"/>`;
-  s+=`<text x="${lx+lblW/2}" y="${PT-22}" text-anchor="middle" class="lg-mark">現價 $${n(mark,0)}</text>`;
+  s+=`<text x="${PL}" y="16" class="lg-h">BTC 清算價格梯 · 現價 $${n(mark,0)}</text>`;
+  s+=`<text x="${PL}" y="30" class="lg-s">每行一個倉位 · 圓點 = 清算價（大細 ∝ √名目）· 虛線 = 現價</text>`;
+  s+=`<line x1="${mx}" x2="${mx}" y1="${PT-10}" y2="${VH-28}" stroke="#f0b429" stroke-dasharray="4 4"/>`;
   show.forEach((r,i)=>{
     const y=PT+i*rowH+8, px=x(r.liq), col=r.side==="long"?"#2fbf71":"#ef5b5b";
     const rad=Math.max(3,Math.sqrt(r.notional/maxN)*11);
