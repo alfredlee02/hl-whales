@@ -69,6 +69,8 @@
   .pos-details div{background:#1b1f27;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
   .pos-details span{display:block;color:var(--dim);font-size:11px}
   .pos-details strong{display:block;font-size:15px;margin-top:2px;font-variant-numeric:tabular-nums}
+  .tbl-scroll{max-height:480px;overflow:auto;-webkit-overflow-scrolling:touch}
+  .tbl-scroll thead th{position:sticky;top:0;background:var(--card);z-index:1}
 </style>
 </head>
 <body>
@@ -156,12 +158,21 @@
   </div>
 
   <div class="sec">
+    <div class="row"><h2>倉位變動（≥ $500K 名目）</h2><span class="dim" id="chgNote"></span></div>
+    <div class="tbl tbl-scroll"><table>
+      <thead><tr><th>時間</th><th>地址</th><th>類型</th><th>前</th><th>後</th><th>Δ BTC</th><th>名目 $</th><th>現價</th><th>清算價</th></tr></thead>
+      <tbody id="chg"></tbody>
+    </table></div>
+    <div class="foot">只列出 300 名單內、名目變化達 50 萬美元以上嘅倉位變動；快照更新時寫入，最多保留約 120 條。唔係買賣信號。</div>
+  </div>
+
+  <div class="sec">
     <div class="row"><h2>我哋 300 名單（自建 watchlist）</h2><span class="dim" id="wlNote"></span></div>
-    <div class="tbl"><table>
+    <div class="tbl tbl-scroll"><table>
       <thead><tr><th>地址</th><th>方向</th><th>倉位 BTC</th><th>名目 $</th><th>權益 $</th><th>倉位/權益</th><th>距清算</th></tr></thead>
       <tbody id="wl"></tbody>
     </table></div>
-    <div class="foot">由本機 daemon（hl_whale_ws.js）每 5 分鐘 snapshot；同 Telegram alert 同一個來源。</div>
+    <div class="foot">倉位快照由 GitHub Actions 每 10 分鐘更新；300 名單每日 04:37（香港時間）按週成交量重建。</div>
   </div>
 
   <div class="sec">
@@ -271,10 +282,12 @@ function render(){
       <td class="dim">${p.open_time?p.open_time.slice(0,10):"—"}</td></tr>`;
   }).join("");
 
+  const chgEl=document.getElementById("chg"), chgNote=document.getElementById("chgNote");
   if(W){
     const a=W.aggregate||{};
-    document.getElementById("wlNote").textContent="多 "+a.n_long+"／空 "+a.n_short+"／平 "+a.n_flat+"｜淨 "+usd(a.net_notional)+"｜多空比 "+(a.long_short_ratio??"—");
-    document.getElementById("wl").innerHTML=(W.positions||[]).slice(0,60).map(r0=>{
+    const wps=W.positions||[];
+    document.getElementById("wlNote").textContent="共 "+wps.length+" 條｜多 "+a.n_long+"／空 "+a.n_short+"／平 "+a.n_flat+"｜淨 "+usd(a.net_notional)+"｜多空比 "+(a.long_short_ratio??"—");
+    document.getElementById("wl").innerHTML=wps.map(r0=>{
       const r={...r0};
       const lv=LIVE.pos[r.addr];
       const liveMark=(lv&&LIVE.market&&LIVE.market.mark_px)||0;
@@ -294,8 +307,27 @@ function render(){
         <td>${r.lev===null?"—":n(r.lev,2)+"×"}</td>
         <td class="${dist===null?"dim":(Math.abs(dist)<15?"dn":"dim")}">${dist===null?"—":(dist>=0?"+":"")+n(dist,1)+"%"}</td></tr>`;
     }).join("");
+    const chgs=W.changes||[];
+    if(chgNote) chgNote.textContent=chgs.length?("共 "+chgs.length+" 條"):"暫時冇";
+    if(chgEl){
+      chgEl.innerHTML=chgs.length?chgs.map(c=>{
+        const k=c.kind||"";
+        const cls=/🟢/.test(k)?"up":(/🔴/.test(k)?"dn":"dim");
+        const hkt=(c.hkt||"").replace(/ HKT$/,"");
+        return `<tr>
+          <td class="dim">${hkt||"—"}</td>
+          <td>${c.addr||"—"}</td>
+          <td class="${cls}">${k||"—"}</td>
+          <td>${n(c.before,2)}</td><td>${n(c.after,2)}</td>
+          <td class="${(c.sz||0)>=0?"up":"dn"}">${(c.sz||0)>=0?"+":""}${n(c.sz,2)}</td>
+          <td>${usd(c.notional)}</td><td>${n(c.px,0)}</td>
+          <td>${c.liq?n(c.liq,0):"—"}</td></tr>`;
+      }).join(""):`<tr><td colspan="9" class="dim">暫時冇達門檻嘅倉位變動</td></tr>`;
+    }
   } else {
     document.getElementById("wlNote").textContent="（未載入 data/whales.json）";
+    if(chgNote) chgNote.textContent="（未載入）";
+    if(chgEl) chgEl.innerHTML=`<tr><td colspan="9" class="dim">未載入 data/whales.json</td></tr>`;
   }
 
   document.getElementById("cav").innerHTML=(R.caveats||[]).map(c=>`<li>${c}</li>`).join("")+
@@ -584,7 +616,7 @@ function tick(){
   const ag=document.getElementById("age");
   if(ag){
     const ts=parseHKT(R&&R.generated_hkt);
-    ag.textContent=ts?("快照 "+fmtAge(now-ts)+"（Actions 每 5 分鐘）"):"快照 —";
+    ag.textContent=ts?("快照 "+fmtAge(now-ts)+"（Actions 每 10 分鐘）"):"快照 —";
   }
 }
 refresh();
