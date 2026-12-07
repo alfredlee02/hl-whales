@@ -48,6 +48,24 @@
   .pill{display:inline-block;padding:1px 6px;border-radius:999px;font-size:11px;border:1px solid var(--line);color:var(--dim)}
   .foot{color:var(--dim);font-size:11px;line-height:1.7;margin-top:8px}
   ul.cav{margin:6px 0 0;padding-left:18px;color:var(--dim);font-size:12px}
+  .ctl{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px}
+  .ctl label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--dim)}
+  .ctl select{background:#1c2029;color:var(--fg);border:1px solid var(--line);border-radius:7px;padding:4px 8px;font-size:12px}
+  .ladder{overflow-x:auto;margin-bottom:14px}
+  .ladder svg{display:block;width:100%;height:auto;min-width:660px}
+  .dist svg{display:block;width:100%;height:auto;min-width:560px}
+  .ladder text,.dist text{font-variant-numeric:tabular-nums}
+  .lg-w{font-size:10px;fill:var(--fg)}
+  .lg-s{font-size:9px;fill:var(--dim)}
+  .lg-p{font-size:9px;fill:var(--fg)}
+  .lg-h{font-size:11px;fill:var(--warn)}
+  .pos-grid{display:grid;grid-template-columns:240px 1fr;gap:16px;align-items:center}
+  @media(max-width:660px){.pos-grid{grid-template-columns:1fr}}
+  .gauge svg{display:block;width:100%;max-width:260px;height:auto;margin:0 auto}
+  .pos-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+  .pos-details div{background:#1b1f27;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+  .pos-details span{display:block;color:var(--dim);font-size:11px}
+  .pos-details strong{display:block;font-size:15px;margin-top:2px;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -57,6 +75,57 @@
   <div class="cdbar"><i id="cdFill"></i></div>
 
   <div class="cards" id="cards"></div>
+
+  <div class="sec">
+    <div class="row"><h2>Whale Positioning（300 名單）</h2><span class="dim" id="posNote"></span></div>
+    <div class="pos-grid">
+      <div class="gauge" id="gauge"></div>
+      <div class="pos-details" id="posDetails"></div>
+    </div>
+    <div class="foot">以名目計：Long% vs Short%。⚠️ HL 係對手盤平台（總多＝總空）；呢個只反映 300 名單嘅方向分佈，唔係全市場。top-12 倉位用 live 現價重算。</div>
+  </div>
+
+  <div class="sec">
+    <div class="row"><h2>清算價格梯 + 距離分佈</h2><span class="dim" id="ladNote"></span></div>
+    <div class="ctl">
+      <label>最小名目
+        <select id="ladMin">
+          <option value="0">全部</option>
+          <option value="500000">≥ $500K</option>
+          <option value="1000000" selected>≥ $1M</option>
+          <option value="5000000">≥ $5M</option>
+          <option value="10000000">≥ $10M</option>
+        </select>
+      </label>
+      <label>最大距離
+        <select id="ladMax">
+          <option value="0.05">≤ 5%</option>
+          <option value="0.1">≤ 10%</option>
+          <option value="0.2">≤ 20%</option>
+          <option value="0.35" selected>≤ 35%</option>
+          <option value="10">全部</option>
+        </select>
+      </label>
+      <label>方向
+        <select id="ladSide">
+          <option value="all" selected>全部</option>
+          <option value="long">只多</option>
+          <option value="short">只空</option>
+        </select>
+      </label>
+      <label>顯示條數
+        <select id="ladLimit">
+          <option value="15">15</option>
+          <option value="30" selected>30</option>
+          <option value="50">50</option>
+        </select>
+      </label>
+    </div>
+    <div class="ladder" id="ladder"></div>
+    <div class="dist" id="dist"></div>
+    <div class="foot">每行 = 一個倉位；圓點 = 佢嘅<b>清算價</b>（大細 ∝ √名目，綠 = 多、紅 = 空）；黃色虛線 = 現價。距離 = 不利方向要郁幾多 % 先到清算價（負數 = 已達/超越估計）。<br>
+      資料源：300 名單 + aggregator 最大倉位（按地址去重）；top-12 有 live 覆蓋。</div>
+  </div>
 
   <div class="sec">
     <div class="row">
@@ -198,14 +267,16 @@ function render(){
     document.getElementById("wl").innerHTML=(W.positions||[]).slice(0,60).map(r0=>{
       const r={...r0};
       const lv=LIVE.pos[r.addr];
-      if(lv&&LIVE.market&&LIVE.market.mark_px){
-        const mark=LIVE.market.mark_px;
-        r.sz=lv.sz; r.mark=mark;
-        r.notional=Math.abs(lv.sz)*mark;
+      const liveMark=(lv&&LIVE.market&&LIVE.market.mark_px)||0;
+      const mk=liveMark||(W.market&&W.market.mark_px)||0;
+      if(lv&&liveMark){
+        r.sz=lv.sz; r.mark=liveMark;
+        r.notional=Math.abs(lv.sz)*liveMark;
         if(lv.acct) r.acct=lv.acct;
         r.lev=(lv.acct&&r.notional)?r.notional/lv.acct:null;
-        if(lv.liq){ r.liq_dist_pct=((r.side==="long"?(mark-lv.liq)/mark:(lv.liq-mark)/mark)*100); }
       }
+      const liq=(lv&&lv.liq)?lv.liq:r.liq;
+      r.liq_dist_pct=(liq&&mk)?((r.side==="long"?(mk-liq)/mk:(r.side==="short"?(liq-mk)/mk:0))*100):null;
       const dist=r.liq_dist_pct;
       return `<tr><td>${r.short}</td>
         <td class="${r.side==="long"?"up":(r.side==="short"?"dn":"dim")}">${r.side==="long"?"多":(r.side==="short"?"空":"平")}</td>
@@ -219,7 +290,162 @@ function render(){
 
   document.getElementById("cav").innerHTML=(R.caveats||[]).map(c=>`<li>${c}</li>`).join("")+
     (R.sources||[]).map(s=>`<li>${s.name}：${s.what}</li>`).join("");
+  renderPositioning(); renderLadder(); renderDist();
 }
+
+/* ---------- Whale Positioning gauge ---------- */
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function renderPositioning(){
+  const g=document.getElementById("gauge"), d=document.getElementById("posDetails"), note=document.getElementById("posNote");
+  if(!g) return;
+  if(!W){ g.innerHTML='<div class="dim">未載入 data/whales.json</div>'; if(d) d.innerHTML=""; return; }
+  const liveMark=(LIVE.market&&LIVE.market.mark_px)||0;
+  const snapMark=(W.market&&W.market.mark_px)||0;
+  let L=0,S=0,nL=0,nS=0;
+  for(const r of (W.positions||[])){
+    const lv=LIVE.pos[r.addr];
+    const mk=(lv&&liveMark)?liveMark:snapMark;
+    const sz=(lv&&lv.sz!==undefined)?lv.sz:r.sz;
+    const v=Math.abs(sz||0)*(mk||0);
+    if(r.side==="long"){L+=v;nL++;} else if(r.side==="short"){S+=v;nS++;}
+  }
+  const tot=L+S, lp=tot?L/tot*100:0;
+  const R=80,cx=100,cy=100;
+  const pt=a=>{const t=Math.PI*(1-a);return [cx+R*Math.cos(t),cy-R*Math.sin(t)];};
+  const arc=(a0,a1)=>{const [x0,y0]=pt(a0),[x1,y1]=pt(a1);const big=(a1-a0)>0.5?1:0;
+    return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${R} ${R} 0 ${big} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;};
+  const f=tot?L/tot:0.5;
+  let s=`<svg viewBox="0 0 200 120" role="img" aria-label="多空比例：多 ${lp.toFixed(1)}%">`;
+  s+=`<path d="${arc(0,1)}" fill="none" stroke="#1b1f27" stroke-width="18" stroke-linecap="round"/>`;
+  if(tot>0){
+    s+=`<path d="${arc(0,f)}" fill="none" stroke="#2fbf71" stroke-width="18" stroke-linecap="round"/>`;
+    s+=`<path d="${arc(f,1)}" fill="none" stroke="#ef5b5b" stroke-width="18" stroke-linecap="round"/>`;
+  }
+  s+=`<text x="100" y="94" text-anchor="middle" font-size="26" font-weight="700" fill="#e7eaf0">${tot?lp.toFixed(1)+"%":"—"}</text>`;
+  s+=`<text x="100" y="112" text-anchor="middle" font-size="10" fill="#8a92a2">LONG</text>`;
+  s+=`</svg>`;
+  g.innerHTML=s;
+  const net=L-S;
+  const read=!tot?"—":(lp>=60?"偏多":(lp<=40?"偏空":"中性"));
+  const rc=!tot?"dim":(lp>=60?"up":(lp<=40?"dn":"warn"));
+  if(d) d.innerHTML=[
+    ["Total Long",usd(L),"up"],
+    ["Total Short",usd(S),"dn"],
+    ["Net Exposure",(net>=0?"+":"")+usd(net),net>=0?"up":"dn"],
+    ["Market Read",read,rc],
+    ["多 / 空 倉位數",nL+" / "+nS,""],
+    ["多空比（名目）",tot?((S>0)?(L/S).toFixed(2):"∞"):"—",""]
+  ].map(([k,v,c])=>`<div><span>${k}</span><strong class="${c}">${v}</strong></div>`).join("");
+  if(note) note.textContent="名目合計 "+usd(tot);
+}
+
+/* ---------- 清算價格梯 + 距離分佈 ---------- */
+function liqRows(){
+  const liveMark=(LIVE.market&&LIVE.market.mark_px)||0;
+  const snapMark=((R&&R.market&&R.market.mark_px)||(W&&W.market&&W.market.mark_px)||0);
+  const map=new Map();
+  for(const p of ((R&&R.positions)||[])){
+    const lv=LIVE.pos[p.address];
+    const mark=(lv&&liveMark)?liveMark:(p.mark||snapMark);
+    const size=(lv&&lv.sz!==undefined)?lv.sz:p.size;
+    map.set(p.address,{addr:p.address,short:short(p.address),name:p.name||"",side:p.side,size:size,
+      liq:(lv&&lv.liq)?lv.liq:p.liq,mark:mark,notional:Math.abs(size||0)*(mark||0),
+      lev:(lv&&lv.lev)||p.leverage,src:"aggregator"});
+  }
+  for(const r of ((W&&W.positions)||[])){
+    if(map.has(r.addr)) continue;
+    const lv=LIVE.pos[r.addr];
+    const mark=(lv&&liveMark)?liveMark:snapMark;
+    const size=(lv&&lv.sz!==undefined)?lv.sz:r.sz;
+    map.set(r.addr,{addr:r.addr,short:r.short||short(r.addr),name:"",side:r.side,size:size,
+      liq:(lv&&lv.liq)?lv.liq:r.liq,mark:mark,notional:Math.abs(size||0)*(mark||0),
+      lev:(lv&&lv.lev)||r.lev,src:"watchlist"});
+  }
+  const out=[];
+  for(const r of map.values()){
+    if(!r.liq||!r.mark||(r.side!=="long"&&r.side!=="short")) continue;
+    r.adv=r.side==="long"?(r.mark-r.liq)/r.mark:(r.liq-r.mark)/r.mark;
+    out.push(r);
+  }
+  return out;
+}
+function ladFiltered(){
+  const min=+(document.getElementById("ladMin")||{value:0}).value;
+  const max=+(document.getElementById("ladMax")||{value:10}).value;
+  const side=(document.getElementById("ladSide")||{value:"all"}).value;
+  return liqRows().filter(r=>r.notional>=min&&r.adv<=max&&(side==="all"||r.side===side))
+                  .sort((a,b)=>a.adv-b.adv);
+}
+function renderLadder(){
+  const box=document.getElementById("ladder"); if(!box) return;
+  const rows=ladFiltered();
+  const lim=+(document.getElementById("ladLimit")||{value:30}).value;
+  const note=document.getElementById("ladNote");
+  if(note) note.textContent="符合 "+rows.length+" 條 · 顯示最接近清算 "+Math.min(lim,rows.length)+" 條";
+  const dist=document.getElementById("dist");
+  if(!rows.length){
+    box.innerHTML='<div class="dim" style="padding:10px 0">冇符合條件嘅倉位（試下放寬篩選）</div>';
+    if(dist) dist.innerHTML="";
+    return;
+  }
+  const show=rows.slice(0,lim).slice().sort((a,b)=>a.liq-b.liq);
+  const mark=show[0].mark;
+  let lo=Math.min(mark,...show.map(r=>r.liq)), hi=Math.max(mark,...show.map(r=>r.liq));
+  const pad=((hi-lo)*0.08)||1; lo-=pad; hi+=pad;
+  const VW=720,PL=150,PR=600,PT=46,rowH=26,VH=PT+show.length*rowH+34;
+  const x=v=>PL+(v-lo)/(hi-lo)*(PR-PL);
+  const maxN=Math.max(...show.map(r=>r.notional))||1;
+  let s=`<svg viewBox="0 0 ${VW} ${VH}" role="img" aria-label="BTC 清算價格梯">`;
+  s+=`<text x="${PL}" y="16" class="lg-h">BTC 清算價格梯 · 現價 $${n(mark,0)}</text>`;
+  s+=`<text x="${PL}" y="30" class="lg-s">每行一個倉位 · 圓點 = 清算價（大細 ∝ √名目）</text>`;
+  s+=`<line x1="${x(mark)}" x2="${x(mark)}" y1="${PT-10}" y2="${VH-28}" stroke="#f0b429" stroke-dasharray="4 4"/>`;
+  show.forEach((r,i)=>{
+    const y=PT+i*rowH+8, px=x(r.liq), col=r.side==="long"?"#2fbf71":"#ef5b5b";
+    const rad=Math.max(3,Math.sqrt(r.notional/maxN)*11);
+    const right=px>(PL+PR)/2;
+    s+=`<text x="6" y="${y+3}" class="lg-w">${esc(r.short)}</text>`;
+    s+=`<text x="6" y="${y+14}" class="lg-s" fill="${col}">${r.side==="long"?"多":"空"}${r.name?" · "+esc(r.name):""}${r.src==="aggregator"?" · agg":""}</text>`;
+    s+=`<line x1="${x(mark)}" y1="${y}" x2="${px}" y2="${y}" stroke="#3a4352" stroke-width="1.2"/>`;
+    s+=`<circle cx="${px}" cy="${y}" r="${rad}" fill="${col}" fill-opacity=".88"><title>${esc(r.short)} ${r.side==="long"?"多":"空"} · ${usd(r.notional)} · 清算 $${n(r.liq,0)} · 距離 ${(r.adv*100).toFixed(1)}%</title></circle>`;
+    s+=`<text x="${px+(right?-12:12)}" y="${y-5}" text-anchor="${right?"end":"start"}" class="lg-p">$${n(r.liq,0)}</text>`;
+    s+=`<text x="${VW-6}" y="${y+3}" text-anchor="end" class="lg-w">${usd(r.notional)}</text>`;
+    s+=`<text x="${VW-6}" y="${y+14}" text-anchor="end" class="lg-s">${r.adv<=0?"已達/超越":(r.adv*100).toFixed(1)+"%"}</text>`;
+  });
+  s+=`<line x1="${PL}" x2="${PR}" y1="${VH-26}" y2="${VH-26}" stroke="#252b36"/>`;
+  for(let i=0;i<=5;i++){const v=lo+(hi-lo)*i/5; s+=`<text x="${x(v)}" y="${VH-10}" text-anchor="middle" class="lg-s">$${n(v,0)}</text>`;}
+  s+=`</svg>`;
+  box.innerHTML=s;
+}
+function renderDist(){
+  const box=document.getElementById("dist"); if(!box) return;
+  const rows=ladFiltered();
+  const bands=[[-99,0,"已達/超越"],[0,0.01,"0–1%"],[0.01,0.03,"1–3%"],[0.03,0.05,"3–5%"],[0.05,0.1,"5–10%"],[0.1,0.2,"10–20%"],[0.2,99,"20%+"]];
+  const bins=bands.map(([a,b,label])=>{
+    const items=rows.filter(r=>r.adv>a&&r.adv<=b);
+    return {label,n:items.length,
+      long:items.filter(r=>r.side==="long").reduce((s,r)=>s+r.notional,0),
+      short:items.filter(r=>r.side==="short").reduce((s,r)=>s+r.notional,0)};
+  }).filter(b=>b.n>0);
+  if(!bins.length){ box.innerHTML=""; return; }
+  const maxV=Math.max(...bins.map(b=>b.long+b.short))||1;
+  const rowH=32,VW=720,PL=80,PR=520,VH=bins.length*rowH+28;
+  let s=`<svg viewBox="0 0 ${VW} ${VH}" role="img" aria-label="按清算距離分佈嘅名目">`;
+  s+=`<text x="6" y="14" class="lg-h">距離分佈（名目 $）</text>`;
+  bins.forEach((b,i)=>{
+    const y=26+i*rowH;
+    const wl=b.long/maxV*(PR-PL), ws=b.short/maxV*(PR-PL);
+    s+=`<text x="6" y="${y+14}" class="lg-w">${b.label}</text>`;
+    s+=`<rect x="${PL}" y="${y+2}" width="${wl}" height="8" fill="#2fbf71" rx="2"><title>多 ${usd(b.long)}</title></rect>`;
+    s+=`<rect x="${PL}" y="${y+12}" width="${ws}" height="8" fill="#ef5b5b" rx="2"><title>空 ${usd(b.short)}</title></rect>`;
+    s+=`<text x="${VW-6}" y="${y+14}" text-anchor="end" class="lg-s">${b.n} 條 · 多 ${usd(b.long)} / 空 ${usd(b.short)}</text>`;
+  });
+  s+=`</svg>`;
+  box.innerHTML=s;
+}
+["ladMin","ladMax","ladSide","ladLimit"].forEach(id=>{
+  const el=document.getElementById(id);
+  if(el) el.onchange=()=>{ renderLadder(); renderDist(); };
+});
 
 async function load(){
   try{
