@@ -474,22 +474,23 @@ function renderLadderH(){
   s+=`<line x1="${PL}" x2="${PL}" y1="${PT}" y2="${VH-PB}" stroke="#252b36"/>`;
   s+=`<line x1="${PL}" x2="${VW-8}" y1="${my}" y2="${my}" stroke="#f0b429" stroke-dasharray="4 4"/>`;
   s+=`<text x="${VW-8}" y="${my-5}" text-anchor="end" class="lg-mark">現價 $${n(mark,0)}</text>`;
-  /* 標籤放喺固定右欄（x=PR+10），避免跟住 bar 尾撞出界；垂直至少隔 15px 先畫 */
-  let lastLabelY=-999;
-  const ordered=show.slice().sort((a,b)=>y(a.liq)-y(b.liq));
+  /* 標籤放喺固定右欄（x=PR+10）；優先標最大名目（由大到細排），同位置 15px 內唔重複標 */
   const labeled=new Set();
-  for(const r of ordered){
+  const usedYs=[];
+  for(const r of show.slice().sort((a,b)=>b.notional-a.notional)){
     const yy=y(r.liq);
-    if(Math.abs(yy-lastLabelY)<15) continue;
-    labeled.add(r.addr); lastLabelY=yy;
+    if(usedYs.some(v=>Math.abs(v-yy)<15)) continue;
+    usedYs.push(yy); labeled.add(r.addr);
   }
   for(const r of show){
     const yy=y(r.liq), col=r.side==="long"?"#2fbf71":"#ef5b5b";
-    const w=Math.max(2,x(r.notional)-PL);
-    s+=`<rect x="${PL}" y="${yy-3.5}" width="${w}" height="7" fill="${col}" fill-opacity=".82" rx="2"><title>${esc(r.short)} ${r.side==="long"?"多":"空"} · ${usd(r.notional)} · 清算 $${n(r.liq,0)} · 距離 ${(r.adv*100).toFixed(1)}%</title></rect>`;
+    const xe=x(r.notional);
+    const rad=Math.max(3,Math.sqrt(r.notional/maxN)*11);
+    s+=`<line x1="${PL}" y1="${yy}" x2="${xe}" y2="${yy}" stroke="${col}" stroke-width="1.4" stroke-opacity=".7"/>`;
+    s+=`<circle cx="${xe}" cy="${yy}" r="${rad}" fill="${col}" fill-opacity=".88"><title>${esc(r.short)} ${r.side==="long"?"多":"空"} · ${usd(r.notional)} · 清算 $${n(r.liq,0)} · 距離 ${(r.adv*100).toFixed(1)}%</title></circle>`;
     if(labeled.has(r.addr)){
       const tail=String(r.addr||"").slice(-4);
-      s+=`<text x="${PR+10}" y="${yy+3}" class="lg-s">${r.adv<=0?"已達/超越":(r.adv*100).toFixed(1)+"%"} · ${usd(r.notional)} · ..${esc(tail)}</text>`;
+      s+=`<text x="${PR+24}" y="${yy+3}" class="lg-s">${r.adv<=0?"已達/超越":(r.adv*100).toFixed(1)+"%"} · ${usd(r.notional)} · ..${esc(tail)}</text>`;
     }
   }
   s+=`</svg>`;
