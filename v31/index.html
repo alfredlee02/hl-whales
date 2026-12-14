@@ -174,7 +174,7 @@
       <thead><tr><th>地址</th><th>方向</th><th>倉位 BTC</th><th>名目 $</th><th>權益 $</th><th>倉位/權益</th><th>距清算</th></tr></thead>
       <tbody id="wl"></tbody>
     </table></div>
-    <div class="foot">倉位快照由 GitHub Actions 每 10 分鐘更新；300 名單每日 04:37（香港時間）按週成交量重建。</div>
+    <div class="foot">倉位快照約每 15 分鐘更新；300 名單每日 04:37（香港時間）按週成交量重建。</div>
   </div>
 
   <div class="sec">
@@ -821,7 +821,7 @@ function tick(){
   const ag=document.getElementById("age");
   if(ag){
     const ts=parseHKT(R&&R.generated_hkt);
-    ag.textContent=ts?("快照 "+fmtAge(now-ts)+"（Actions 每 10 分鐘）"):"快照 —";
+    ag.textContent=ts?("快照 "+fmtAge(now-ts)+"（約 15 分鐘）"):"快照 —";
   }
 }
 refresh();
