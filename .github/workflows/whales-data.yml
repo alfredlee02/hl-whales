@@ -31,6 +31,34 @@ jobs:
       - name: Fetch whale data (300 watchlist)
         run: python3 scripts/fetch_whales.py
 
+      # 2026-12-15：whales-watchlist 嘅 GitHub schedule 實測延遲 ~12 鐘（04:37 HKT → 13:00-18:00 HKT），
+      # 令網站 300 名單滯後。呢度借用 whales-data（每 ~15 分鐘可靠觸發）做自我修復：
+      # watchlist.json 超過 20 小時冇重建就即刻重建一次（失敗就保留舊檔，唔會中斷數據更新）。
+      - name: Check watchlist age
+        id: wl
+        run: |
+          python3 - <<'PYEOF'
+          import datetime, json, os
+          HKT = datetime.timezone(datetime.timedelta(hours=8))
+          age = 999.0
+          try:
+              w = json.load(open("watchlist.json", encoding="utf-8"))
+              built = datetime.datetime.strptime(
+                  (w.get("built") or "").replace(" HKT", ""), "%Y-%m-%d %H:%M"
+              ).replace(tzinfo=HKT)
+              age = (datetime.datetime.now(HKT) - built).total_seconds() / 3600
+          except Exception as exc:
+              print(f"watchlist built parse failed: {exc} -> force rebuild")
+          stale = "true" if age > 20 else "false"
+          print(f"watchlist age {age:.1f}h -> stale={stale}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"stale={stale}\n")
+          PYEOF
+
+      - name: Rebuild watchlist (if stale >20h)
+        if: steps.wl.outputs.stale == 'true'
+        run: python3 scripts/build_watchlist.py || echo "watchlist rebuild failed — keep previous watchlist.json"
+
       - name: Commit (data commits collapsed to one; code commits preserved)
         run: |
           if [ -z "$(git status --porcelain)" ]; then

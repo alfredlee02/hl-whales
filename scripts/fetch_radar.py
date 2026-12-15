@@ -153,8 +153,10 @@ def main():
 
     size_c = [c for c in cohorts if c.get("category") == "size"]
     pnl_c = [c for c in cohorts if c.get("category") == "pnl"]
-    tot_long = sum(c["long"] for c in cohorts)
-    tot_short = sum(c["short"] for c in cohorts)
+    # 2026-12-15：size 帶同 PnL 帶係同一批地址嘅兩種分類 → 唔可以加總（加咗就 2×）。
+    # totals 一律用 size 帶（單一分類）計；n_cohorts 仍然報官方 16 個 cohort。
+    tot_long = sum(c["long"] for c in size_c)
+    tot_short = sum(c["short"] for c in size_c)
 
     out = {
         "generated_hkt": datetime.datetime.now(HKT).strftime("%Y-%m-%d %H:%M:%S HKT"),
@@ -166,7 +168,7 @@ def main():
             "net": round(tot_long - tot_short, 2),
             "long_share": round(tot_long / (tot_long + tot_short), 4) if (tot_long + tot_short) else None,
             "n_cohorts": len(cohorts),
-            "n_positions": sum(c["count"] or 0 for c in cohorts),
+            "n_positions": sum(c["count"] or 0 for c in size_c),
         },
         "cohorts_size": size_c,
         "cohorts_pnl": pnl_c,

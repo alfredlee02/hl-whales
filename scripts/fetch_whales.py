@@ -81,19 +81,32 @@ def fetch_addr(addr):
 
 
 def kind_of(before, after):
-    if before <= 0 and after > 0:
+    # 2026-12-15 修：
+    #  (a) 分類用同顯示一樣嘅 2 位小數 → 避免 −0.0003 顯示成「−0.0」但被當成「有倉」而標錯
+    #      （實例：before −0.0 → after −50 被標「加空」應為「開空」；before −64.21 → after −0.0
+    #        被標「減空」應為「平空」）
+    #  (b) 對齊 Telegram 顯示層語意：before<0 → after>0 係「翻多」唔係「新開多」
+    b = round(float(before), 2)
+    a = round(float(after), 2)
+    if b == 0:
+        b = 0.0
+    if a == 0:
+        a = 0.0
+    if b == 0 and a > 0:
         return "🟢 新開多"
-    if before > 0 and after > 0:
-        return "🟢 加多" if after > before else "🔴 減多"
-    if before > 0 and after == 0:
+    if b < 0 and a > 0:
+        return "🟢 翻多"
+    if b > 0 and a > 0:
+        return "🟢 加多" if a > b else "🔴 減多"
+    if b > 0 and a == 0:
         return "⛔ 平多"
-    if before > 0 and after < 0:
+    if b > 0 and a < 0:
         return "🔴 翻空"
-    if before < 0 and after < 0:
-        return "🔴 加空" if after < before else "🔵 減空"
-    if before == 0 and after < 0:
+    if b < 0 and a < 0:
+        return "🔴 加空" if a < b else "🔵 減空"
+    if b == 0 and a < 0:
         return "🔴 開空"
-    if before < 0 and after == 0:
+    if b < 0 and a == 0:
         return "⛔ 平空"
     return "🔴 變倉"
 

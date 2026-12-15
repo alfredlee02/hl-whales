@@ -292,9 +292,8 @@ function render(){
     </div>`;
   }).join("");
 
-  const ps=R.positions||[];
-  document.getElementById("liqNote").textContent="共 "+ps.length+" 條（按距清算由近到遠）";
-  document.getElementById("pos").innerHTML=ps.map(p0=>{
+  const ps0=R.positions||[];
+  const ps=ps0.map(p0=>{
     const p={...p0};
     const lv=LIVE.pos[p.address];
     const liveMark=(LIVE.market&&LIVE.market.mark_px)||0;
@@ -306,6 +305,10 @@ function render(){
       if(lv.entry) p.entry=lv.entry;
     }
     p.value=Math.abs(p.size||0)*(p.mark||0);
+    return p;
+  }).filter(p=>Math.abs(p.size||0)>0);   // 2026-12-15：已平倉（size 0）唔再列出，避免誤以為貼近清算
+  document.getElementById("liqNote").textContent="共 "+ps.length+" 條（按距清算由近到遠）";
+  document.getElementById("pos").innerHTML=ps.map(p=>{
     const dist=(p.liq&&p.mark)?((p.side==="long"?(p.mark-p.liq)/p.mark:(p.liq-p.mark)/p.mark)*100):null;
     p.liq_dist_pct=dist;
     const cls=dist===null?"dim":(dist<5?"dn":(dist<15?"warn":"dim"));
@@ -457,6 +460,7 @@ function liqRows(){
   const out=[];
   for(const r of map.values()){
     if(!r.liq||!r.mark||(r.side!=="long"&&r.side!=="short")) continue;
+    if(!(Math.abs(r.size||0)>0)) continue;   // 2026-12-15：已平倉（size 0）唔畫入清算梯／距離分佈
     r.adv=r.side==="long"?(r.mark-r.liq)/r.mark:(r.liq-r.mark)/r.mark;
     out.push(r);
   }
