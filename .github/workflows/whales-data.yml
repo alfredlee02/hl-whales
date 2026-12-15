@@ -72,4 +72,19 @@ jobs:
           else
             git commit -m "data: $(date -u '+%Y-%m-%d %H:%M UTC')"
           fi
-          git push --force-with-lease origin main
+          # 2026-12-15：push 被拒（另一個 workflow 例如 whales-watchlist 剛 push 咗 → "stale info"）
+          # 就 fetch + rebase 喺最新 remote tip 之上再試，唔好直接令成個 job 失敗。
+          # 實測：同時 dispatch 兩個 workflow 會撞車，data job 失敗（10:31）。
+          for attempt in 1 2 3; do
+            if git push --force-with-lease origin main; then
+              echo "pushed (attempt $attempt)"; exit 0
+            fi
+            echo "push rejected (attempt $attempt) — remote moved, rebasing onto origin/main"
+            git fetch origin main
+            if ! git rebase origin/main; then
+              echo "rebase conflict — 放棄今次數據提交（下次 cycle 會重新生成）"
+              git rebase --abort || true
+              exit 1
+            fi
+          done
+          echo "push failed after 3 attempts"; exit 1
